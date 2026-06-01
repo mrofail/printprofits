@@ -1,0 +1,20 @@
+# Vercel only serves the serverless functions in api/. Everything below is the
+# Flutter app / build output and must not be uploaded (it pushed the deploy
+# over the 100 MB file limit).
+build/
+.dart_tool/
+android/
+ios/
+linux/
+macos/
+windows/
+web/
+lib/
+test/
+.idea/
+.flutter-plugins-dependencies
+pubspec.lock
+printprofit.iml
+mw.json
+*.apk
+*.zip
