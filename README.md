@@ -1,112 +1,87 @@
-# PrintProfit — 3D Print Cost Calculator
+# PrintProfit
 
-Know your costs. Price with confidence.
+[![CI](https://github.com/mrofail/printprofits/actions/workflows/ci.yml/badge.svg)](https://github.com/mrofail/printprofits/actions/workflows/ci.yml)
 
-PrintProfit is a Flutter Android app for 3D printing hobbyist sellers. Calculate the exact cost of every print — filament, electricity, labor, platform fees — and arrive at a data-driven selling price for Etsy, eBay, Facebook Marketplace, or local sales.
+A Flutter Android app that works out what a 3D print costs to make and what to charge for it. Paste a MakerWorld link and it fills in print time, filament types and weights.
 
-## Features
+**Stack:** Flutter, Riverpod, Hive, Node.js serverless functions on Vercel
 
-- **Accurate cost breakdown**: filament (multi-color/AMS support), electricity, failure buffer, labor, post-processing, packaging
-- **Smart pricing**: algebraic formula solving for your desired profit margin after platform fees
-- **MakerWorld & Thingiverse integration**: paste a URL to auto-fill model name, print time, and filament data
-- **Shareable results card**: export a premium PNG card to share in 3D printing communities
-- **Full offline support**: all data stored locally with Hive — no account required
-- **Inventory management**: track filament spools (auto-decrement on save), manage printer profiles
-- **History**: search and filter past calculations
+## What it does
 
-## Setup
+- Costs filament (including multi-colour purge waste), electricity, labour, packaging and failed prints
+- Solves for the selling price that hits a target margin after Etsy, eBay or other platform fees
+- Tracks filament spools and printer profiles
+- Keeps a searchable history and exports a shareable price card
+- Stores data on the device; only link lookup needs a connection
 
-### Prerequisites
+## How it fits together
 
-- Flutter SDK 3.x (https://flutter.dev/docs/get-started/install)
-- Android SDK with API level 21+ target
-- Node.js 18+ (for Vercel backend)
-- Vercel CLI (`npm i -g vercel`)
+```
+Flutter app ──POST { url }──> Vercel function ──> MakerWorld / Thingiverse
+     │                              │
+     └─ Hive (on-device data)       └─ returns one small, normalized JSON shape
+```
 
-### Flutter App
+The app never parses third-party responses itself. If a source changes its format, the fix is a server deploy, not an app release.
+
+## Engineering notes
+
+- **Missing data stays missing.** The MakerWorld function returns `null`, never `0`, for values it can't find, so the app asks for them instead of pricing on bad data.
+- **Profile selection.** A model can have many print profiles. The API uses the declared default, then the most downloaded, then the highest rated.
+- **Price formula.** Fees are a percentage of the selling price, so price is solved for directly:
+
+  ```
+  price = (cost + shipping + fixed fees) / (1 − margin − percentage fees)
+  ```
+
+- **Upstream limits.** MakerWorld's endpoint is undocumented and can change. Failures return a clear error and manual entry still works.
+
+## API
+
+`POST /api/makerworld-fetch`
 
 ```bash
-# 1. Install dependencies
+curl -X POST https://printprofit-eta.vercel.app/api/makerworld-fetch \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://makerworld.com/en/models/2810583"}'
+```
+
+Returns `modelName`, `thumbnailUrl`, `filaments[]`, `printTimeMinutes`, `totalWeightGrams`, `colorCount`, `supportRequired` and `profileName`.
+
+| Status | Meaning |
+|---|---|
+| 400 | `url` missing or not a string |
+| 405 | Not a POST |
+| 422 | Not a model link, or the source site failed |
+
+`POST /api/thingiverse-fetch` takes the same body and returns name, thumbnail and designer only.
+
+## Run it
+
+Needs Flutter 3.x, the Android SDK and Node.js 22.
+
+```bash
 flutter pub get
-
-# 2. Generate Hive type adapters (required before building)
 dart run build_runner build --delete-conflicting-outputs
-
-# 3. Run on connected Android device or emulator
 flutter run
-
-# 4. Build release APK
-flutter build apk --release
 ```
 
-### Vercel Backend (MakerWorld / Thingiverse fetch)
+To use your own backend, run `vercel deploy --prod` and set `_kApiBase` in `lib/services/makerworld_service.dart`.
+
+## Test
 
 ```bash
-# Deploy to Vercel
-vercel deploy --prod
+node --test test/api/*.test.js   # API, no network needed
+flutter test                     # pricing and UI
 ```
 
-After deploying, update the API base URL in `lib/services/makerworld_service.dart`:
-
-```dart
-const String _kApiBase = 'https://YOUR_APP.vercel.app';
-```
-
-## Project Structure
+## Layout
 
 ```
-lib/
-  main.dart               — Entry point: Hive init → ProviderScope → app
-  app.dart                — MaterialApp, theme, routing, MainShell (IndexedStack)
-  theme/                  — AppColors, AppTextStyles, AppTheme (dark + light)
-  models/                 — Hive-annotated data models (6 classes)
-  providers/              — Riverpod StateNotifier providers
-  services/               — Calculator logic, API calls, share card, spool tracker
-  widgets/                — 10 reusable widgets
-  screens/                — All screens organized by feature
-  utils/                  — Currency formatter, validators, URL parser, Hive init
-api/
-  makerworld-fetch.js     — Vercel function: scrape MakerWorld model data
-  thingiverse-fetch.js    — Vercel function: scrape Thingiverse model name
-  health.js               — Health check endpoint
+api/            Vercel functions
+lib/models/     Hive data models
+lib/providers/  Riverpod state
+lib/services/   Pricing, API client, share card, spool tracking
+lib/screens/    UI by feature
+test/           Flutter tests; test/api/ for the Node functions
 ```
-
-## Pricing Formula
-
-```
-suggestedPrice = (totalCost + shippingCost + fixedFees)
-                 / (1 − desiredMargin% − Σ(platformFee%))
-```
-
-All costs including filament, purge waste (AMS), electricity, labor, failure buffer, packaging, and post-processing are summed before applying the algebraic pricing solve.
-
----
-
-## Google Play Store Listing
-
-**Title:** PrintProfit - 3D Print Pricing
-
-**Short description:**
-Calculate filament cost, electricity, and profit margin for every 3D print.
-Paste a MakerWorld link to auto-fill print data instantly.
-
-**Full description:**
-PrintProfit is the essential pricing tool for 3D printing sellers. Whether you sell on Etsy, Facebook Marketplace, eBay, or locally, PrintProfit calculates your true cost per print and suggests the right selling price to hit your profit target.
-
-**Key features:**
-• Exact filament cost tracking with spool inventory management
-• AMS purge waste calculation for multi-color Bambu Lab prints
-• Electricity cost based on printer wattage and print time
-• Labor, post-processing, packaging, and failure rate included
-• Platform fee support: Etsy, eBay, Facebook, custom
-• Auto-fill from MakerWorld URL (model name, filament data, print time)
-• Shareable pricing card — export as PNG to share in 3D printing communities
-• Printer profiles for Bambu A1/P1S/X1C, Prusa MK4/XL, Ender 3, Voron, and more
-• Fully offline — no account or internet required for calculations
-
-**Keywords to target:**
-3d print cost calculator, filament cost calculator, bambu lab tools,
-3d printing profit, etsy 3d print pricing, makerworld, print cost estimator,
-ender 3 calculator, prusa cost, 3d printing business, how much to charge 3d prints,
-bambu lab, bambu a1 mini, bambu p1s, bambu x1c, creality ender, prusa mk4,
-voron printer, fdm printing cost, resin printing cost, 3d print seller

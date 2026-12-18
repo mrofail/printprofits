@@ -1,0 +1,51 @@
+{
+  "id": 1001,
+  "title": "Sample model",
+  "coverUrl": "https://example.com/cover.png",
+  "defaultInstanceId": 2,
+  "instances": [
+    {
+      "id": 1,
+      "title": "Popular profile",
+      "prediction": 3600,
+      "weight": 50,
+      "downloadCount": 900,
+      "score": 0.9,
+      "ratingCount": 10,
+      "instanceFilaments": [
+        {
+          "type": "PLA",
+          "color": "#FFFFFF",
+          "usedM": "16.70",
+          "usedG": "50"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Default profile",
+      "isDefault": false,
+      "prediction": 32825,
+      "weight": 200,
+      "materialColorCnt": 2,
+      "needAms": true,
+      "downloadCount": 571,
+      "score": 0.95,
+      "ratingCount": 26,
+      "instanceFilaments": [
+        {
+          "type": "PLA",
+          "color": "#000000",
+          "usedM": "50.10",
+          "usedG": "150"
+        },
+        {
+          "type": "PETG",
+          "color": "#5E43B7",
+          "usedM": "16.60",
+          "usedG": "50"
+        }
+      ]
+    }
+  ]
+}
