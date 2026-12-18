@@ -40,7 +40,7 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.status(405).json({ error: 'Method not allowed' }); return; }
 
   const { url } = req.body || {};
-  if (!url) { res.status(400).json({ error: 'url is required' }); return; }
+  if (!url || typeof url !== 'string') { res.status(400).json({ error: 'url is required' }); return; }
 
   const modelId = extractModelId(url);
   if (!modelId) { res.status(422).json({ error: 'Could not extract model ID from URL. Expected format: https://makerworld.com/en/models/XXXXXX' }); return; }

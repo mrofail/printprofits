@@ -11,6 +11,10 @@ async function fetchJson(url, headers) {
       let body = '';
       res.on('data', (chunk) => { body += chunk; });
       res.on('end', () => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          reject(new Error(`Thingiverse returned HTTP ${res.statusCode}`));
+          return;
+        }
         try { resolve(JSON.parse(body)); }
         catch (e) { reject(new Error('Invalid JSON from Thingiverse')); }
       });
@@ -29,7 +33,7 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.status(405).json({ error: 'Method not allowed' }); return; }
 
   const { url } = req.body || {};
-  if (!url) { res.status(400).json({ error: 'url is required' }); return; }
+  if (!url || typeof url !== 'string') { res.status(400).json({ error: 'url is required' }); return; }
 
   const thingId = extractThingId(url);
   if (!thingId) { res.status(422).json({ error: 'Could not extract thing ID from URL. Expected format: https://www.thingiverse.com/thing:XXXXXX' }); return; }
